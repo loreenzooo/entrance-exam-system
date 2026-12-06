@@ -13,87 +13,10 @@
         </div>
     </div>
 
-    <div class="stat-grid">
-        <div class="stat-card">
-            <span class="stat-value">{{ registrations_total }}</span>
-            <span class="stat-label">Registered applicants</span>
-        </div>
-        <div class="stat-card">
-            <span class="stat-value">{{ time_ins_total }}</span>
-            <span class="stat-label">Time-ins recorded</span>
-        </div>
-        <div class="stat-card">
-            <span class="stat-value">{{ batches_total }}</span>
-            <span class="stat-label">Exam batches</span>
-        </div>
-    </div>
-
-    <div class="dashboard-grid">
-
-        <section class="panel" aria-labelledby="upcoming-title">
-            <div class="panel-header">
-                <h2 class="panel-title" id="upcoming-title">Upcoming batches</h2>
-                <a href="{{ url_for('admin.batches') }}" class="link-button">Manage</a>
-            </div>
-            {% if upcoming_batches %}
-            <ul class="panel-list">
-                {% for batch in upcoming_batches %}
-                {% set status = batch.status %}
-                {% set pct = ((batch.reserved_seats / batch.capacity) * 100)|round|int if batch.capacity else 0 %}
-                <li class="panel-row">
-                    <div class="panel-row-main">
-                        <div class="panel-row-title">
-                            <span class="batch-id">#{{ batch.id }}</span>
-                            {{ batch.exam_date.strftime('%b %d, %Y') }}
-                        </div>
-                        <span class="cell-sub">
-                            {{ batch.start_time.strftime('%I:%M %p') }} – {{ batch.end_time.strftime('%I:%M %p') }}
-                            · {{ batch.building }}, Room {{ batch.room }}
-                        </span>
-                    </div>
-                    <div class="panel-row-side seats">
-                        {{ batch.reserved_seats }} / {{ batch.capacity }}
-                        <div class="seats-bar {{ 'is-full' if pct >= 100 }}"><span style="width: {{ [pct, 100]|min }}%"></span></div>
-                    </div>
-                    <div class="panel-row-side">
-                        <span class="status-badge status-{{ status }}">{{ status }}</span>
-                    </div>
-                </li>
-                {% endfor %}
-            </ul>
-            {% else %}
-            <div class="panel-empty">
-                <strong>No upcoming batches</strong>
-                Create a batch in Manage Exam Schedule.
-            </div>
-            {% endif %}
-        </section>
-
-        <section class="panel" aria-labelledby="recent-title">
-            <div class="panel-header">
-                <h2 class="panel-title" id="recent-title">Recent time-ins</h2>
-                <a href="{{ url_for('admin.attendance') }}" class="link-button">View all</a>
-            </div>
-            {% if recent_attendance %}
-            <ul class="panel-list">
-                {% for record in recent_attendance %}
-                <li class="panel-row">
-                    <div class="panel-row-main">
-                        <div class="panel-row-title">{{ record.applicant.full_name }}</div>
-                        <span class="cell-sub">Batch #{{ record.applicant.exam_batch_id }} · {{ record.reference_number }}</span>
-                    </div>
-                    <div class="panel-row-side cell-sub">{{ record.timed_in_at.strftime('%b %d, %I:%M %p') }}</div>
-                </li>
-                {% endfor %}
-            </ul>
-            {% else %}
-            <div class="panel-empty">
-                <strong>No time-ins yet</strong>
-                Attendance will appear here once applicants time in.
-            </div>
-            {% endif %}
-        </section>
-
+    <div id="dashboard-live"
+         data-live-url="{{ url_for('admin.live_dashboard') }}"
+         data-live-interval="4000">
+        {% include "admin/_dashboard_live.html" %}
     </div>
 
 {% endblock %}

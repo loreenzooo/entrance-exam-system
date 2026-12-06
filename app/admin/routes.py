@@ -23,30 +23,36 @@ admin_bp = Blueprint('admin', __name__)
 # DASHBOARD
 # ==========================================================================
 
+def _all_batches():
+    return (ExamBatch.query
+            .order_by(ExamBatch.exam_date, ExamBatch.start_time).all())
+
+
+def _dashboard_context():
+    # Overall numbers, not just today's: the kiosk is used across many batches.
+    all_batches = _all_batches()
+    return dict(
+        registrations_total=Applicant.query.count(),
+        time_ins_total=Attendance.query.count(),
+        batches_total=len(all_batches),
+        upcoming_batches=[b for b in all_batches if not b.has_ended][:5],
+        recent_attendance=(Attendance.query
+                           .order_by(Attendance.timed_in_at.desc())
+                           .limit(6).all()),
+    )
+
+
 @admin_bp.route('/dashboard')
 @login_required
 def dashboard():
-    # Overall numbers, not just today's: the kiosk is used across many batches.
-    registrations_total = Applicant.query.count()
-    time_ins_total = Attendance.query.count()
-    batches_total = ExamBatch.query.count()
+    return render_template('admin/dashboard.html', **_dashboard_context())
 
-    all_batches = (ExamBatch.query
-                   .order_by(ExamBatch.exam_date, ExamBatch.start_time).all())
-    upcoming_batches = [b for b in all_batches if not b.has_ended][:5]
 
-    recent_attendance = (Attendance.query
-                         .order_by(Attendance.timed_in_at.desc())
-                         .limit(6).all())
-
-    return render_template(
-        'admin/dashboard.html',
-        registrations_total=registrations_total,
-        time_ins_total=time_ins_total,
-        batches_total=batches_total,
-        upcoming_batches=upcoming_batches,
-        recent_attendance=recent_attendance,
-    )
+@admin_bp.route('/live/dashboard')
+@login_required
+def live_dashboard():
+    """Fragment the dashboard re-fetches to refresh itself without a reload."""
+    return render_template('admin/_dashboard_live.html', **_dashboard_context())
 
 
 # ==========================================================================
@@ -127,8 +133,7 @@ def batches():
         flash("Batch created.", 'success')
         return redirect(url_for('admin.batches'))
 
-    all_batches = (ExamBatch.query
-                   .order_by(ExamBatch.exam_date, ExamBatch.start_time).all())
+    all_batches = _all_batches()
 
     # ?edit=<id> opens that batch in the edit dialog (same pattern as Create).
     editing = None
@@ -145,6 +150,13 @@ def batches():
                 editing = candidate
 
     return render_template('admin/batches.html', batches=all_batches, editing=editing)
+
+
+@admin_bp.route('/live/batches')
+@login_required
+def live_batches():
+    """Fragment the schedule table re-fetches to refresh itself without a reload."""
+    return render_template('admin/_batches_table.html', batches=_all_batches())
 
 
 @admin_bp.route('/batches/<int:batch_id>/edit', methods=['POST'])
@@ -211,14 +223,24 @@ def _attendance_rows(batch_id):
 def attendance():
     batch_filter = request.args.get('batch_id', type=int)
     rows = _attendance_rows(batch_filter)
-    all_batches = (ExamBatch.query
-                   .order_by(ExamBatch.exam_date, ExamBatch.start_time).all())
 
     # The template shows a "No records" message when `rows` is empty.
     return render_template(
         'admin/attendance.html',
         rows=rows,
-        batches=all_batches,
+        batches=_all_batches(),
+        batch_filter=batch_filter,
+    )
+
+
+@admin_bp.route('/live/attendance')
+@login_required
+def live_attendance():
+    """Fragment the attendance table re-fetches to refresh itself without a reload."""
+    batch_filter = request.args.get('batch_id', type=int)
+    return render_template(
+        'admin/_attendance_table.html',
+        rows=_attendance_rows(batch_filter),
         batch_filter=batch_filter,
     )
 

@@ -15,7 +15,11 @@
 
 <p class="helper-text">Your face is converted to a numeric template. The photo itself is not stored.</p>
 
-<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.js"></script>
+<script>
+    // Served locally so the kiosk works without a CDN / on a restricted network.
+    window.FACE_API_MODEL_URL = "{{ url_for('static', filename='kiosk/vendor/face-api/model') }}";
+</script>
+<script src="{{ url_for('static', filename='kiosk/vendor/face-api/face-api.min.js') }}"></script>
 <script src="{{ url_for('static', filename='kiosk/js/camera.js') }}"></script>
 <script src="{{ url_for('static', filename='kiosk/js/face-detector.js') }}"></script>
 <script src="{{ url_for('static', filename='kiosk/js/verify.js') }}"></script>

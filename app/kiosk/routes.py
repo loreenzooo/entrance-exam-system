@@ -87,6 +87,13 @@ def _new_registration_number():
             return number
 
 
+def _open_batches():
+    """Batches an applicant can still pick: not full and not already over."""
+    batches = (ExamBatch.query
+               .order_by(ExamBatch.exam_date, ExamBatch.start_time).all())
+    return [b for b in batches if b.is_open]
+
+
 def _new_reference_number():
     """e.g. ATT-2026-7B21CE - the attendance receipt number."""
     while True:
@@ -238,10 +245,13 @@ def select_batch():
         session['applicant_id'] = applicant.id
         return redirect(url_for('kiosk.confirmation'))
 
-    batches = (ExamBatch.query
-               .order_by(ExamBatch.exam_date, ExamBatch.start_time).all())
-    open_batches = [b for b in batches if b.is_open]
-    return render_template('kiosk/select_batch.html', batches=open_batches)
+    return render_template('kiosk/select_batch.html', batches=_open_batches())
+
+
+@kiosk_bp.route('/live/batches')
+def live_batches():
+    """Fragment the batch list re-fetches so seat counts stay current."""
+    return render_template('kiosk/_batch_list.html', batches=_open_batches())
 
 
 # --------------------------------------------------------------------------

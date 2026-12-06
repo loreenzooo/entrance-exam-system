@@ -50,7 +50,7 @@ def index():
 # 7. Create the tables based on your models.py blueprints
 with app.app_context():
     db.create_all()
-    print("✅ Successfully connected to PostgreSQL and created the tables!")
+    print("Successfully connected to PostgreSQL and created the tables!")
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run(debug=os.getenv("FLASK_DEBUG", "0") == "1")

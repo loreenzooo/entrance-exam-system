@@ -7,12 +7,10 @@
             <h1 class="page-heading">View Attendance</h1>
             <p class="page-subtext">Every registered applicant and their time-in status.</p>
         </div>
-        {% if rows %}
         <a href="{{ url_for('admin.export_attendance', batch_id=batch_filter) }}" class="btn-primary">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
             Export CSV
         </a>
-        {% endif %}
     </div>
 
     <div class="toolbar">
@@ -44,77 +42,31 @@
             <option value="absent">Absent</option>
         </select>
 
-        {% if rows %}
-        <span class="result-count" id="result-count">{{ rows|length }} applicant{{ '' if rows|length == 1 else 's' }}</span>
-        {% endif %}
+        <span class="result-count" id="result-count" hidden></span>
     </div>
 
-    <div class="table-card">
-        {% if rows %}
-        <table class="data-table" id="attendance-table">
-            <thead>
-                <tr>
-                    <th>Full Name</th>
-                    <th>Registration No.</th>
-                    <th>Batch ID</th>
-                    <th>Time-In</th>
-                    <th>Reference No.</th>
-                    <th>Status</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for applicant, record in rows %}
-                {% if record %}
-                    {% set st = 'present' %}
-                    {% set status_label = 'Present' %}
-                {% elif applicant.exam_batch.has_ended %}
-                    {% set st = 'absent' %}
-                    {% set status_label = 'Absent' %}
-                {% else %}
-                    {% set st = 'not-timed-in' %}
-                    {% set status_label = 'Not yet timed in' %}
-                {% endif %}
-                <tr data-status="{{ st }}"
-                    data-search="{{ applicant.full_name|lower }} {{ applicant.registration_number|lower }} {{ (record.reference_number or '')|lower if record else '' }}">
-                    <td class="cell-name">{{ applicant.full_name }}</td>
-                    <td class="muted">{{ applicant.registration_number }}</td>
-                    <td><span class="status-badge status-open">Batch {{ applicant.exam_batch_id }}</span></td>
-                    <td class="muted">
-                        {{ record.timed_in_at.strftime('%b %d, %Y %I:%M %p') if record else '—' }}
-                    </td>
-                    <td class="muted">{{ record.reference_number if record else '—' }}</td>
-                    <td>
-                        <span class="status-badge status-{{ st }}">{{ status_label }}</span>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-        <div class="empty-state" id="no-matches" hidden>
-            <strong>No matching records</strong>
-            Try a different search or clear the filters.
-        </div>
-        {% else %}
-        <div class="empty-state">
-            <strong>No records</strong>
-            {% if batch_filter %}No one has registered for this batch yet.{% else %}No one has registered yet.{% endif %}
-        </div>
-        {% endif %}
+    <div class="table-card"
+         id="attendance-live"
+         data-live-url="{{ url_for('admin.live_attendance', batch_id=batch_filter) }}"
+         data-live-interval="4000">
+        {% include "admin/_attendance_table.html" %}
     </div>
 
     <script>
     (function () {
-        var table = document.getElementById('attendance-table');
-        if (!table) return;
-        var rows = table.querySelectorAll('tbody tr');
+        var live = document.getElementById('attendance-live');
         var search = document.getElementById('filter-search');
         var status = document.getElementById('filter-status');
-        var empty = document.getElementById('no-matches');
         var count = document.getElementById('result-count');
 
+        // Re-queried on every call so rows swapped in by a live update are included.
         function apply() {
+            var table = document.getElementById('attendance-table');
+            var rows = table ? table.querySelectorAll('tbody tr') : [];
+            var empty = document.getElementById('no-matches');
             var q = search.value.trim().toLowerCase();
             var visible = 0;
+
             rows.forEach(function (row) {
                 var show =
                     (!q || row.dataset.search.indexOf(q) !== -1) &&
@@ -122,11 +74,20 @@
                 row.hidden = !show;
                 if (show) visible++;
             });
-            empty.hidden = visible !== 0;
-            if (count) count.textContent = visible + (visible === 1 ? ' applicant' : ' applicants');
+
+            if (empty) empty.hidden = !table || visible !== 0;
+            if (count) {
+                count.hidden = !table;
+                count.textContent = visible + (visible === 1 ? ' applicant' : ' applicants');
+            }
         }
+
         search.addEventListener('input', apply);
         status.addEventListener('change', apply);
+        document.addEventListener('live:updated', function (e) {
+            if (e.detail.target === live) apply();
+        });
+        apply();
     })();
     </script>
 

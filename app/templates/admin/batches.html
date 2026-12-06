@@ -27,62 +27,11 @@
         <input type="date" id="filter-date" aria-label="Filter by exam date">
     </div>
 
-    <div class="table-card">
-        {% if batches %}
-        <table class="data-table" id="batch-table">
-            <thead>
-                <tr>
-                    <th>Batch ID</th>
-                    <th>Date</th>
-                    <th>Window</th>
-                    <th>Building / Room</th>
-                    <th>Seats</th>
-                    <th>Status</th>
-                    <th class="col-actions">Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for batch in batches %}
-                {% set status = batch.status %}
-                {% set locked_edit = batch.is_ongoing or batch.has_ended or batch.reserved_seats > 0 %}
-                {% set locked_delete = batch.is_ongoing or batch.reserved_seats > 0 %}
-                {% set pct = ((batch.reserved_seats / batch.capacity) * 100)|round|int if batch.capacity else 0 %}
-                <tr data-status="{{ status }}"
-                    data-date="{{ batch.exam_date.strftime('%Y-%m-%d') }}"
-                    data-search="{{ batch.id }} {{ batch.building|lower }} {{ batch.room|lower }}">
-                    <td class="batch-id">#{{ batch.id }}</td>
-                    <td>{{ batch.exam_date.strftime('%b %d, %Y') }}</td>
-                    <td class="muted">{{ batch.start_time.strftime('%I:%M %p') }} – {{ batch.end_time.strftime('%I:%M %p') }}</td>
-                    <td>{{ batch.building }}<span class="cell-sub">Room {{ batch.room }}</span></td>
-                    <td class="seats">
-                        {{ batch.reserved_seats }} / {{ batch.capacity }}
-                        <div class="seats-bar {{ 'is-full' if pct >= 100 }}"><span data-pct="{{ [pct, 100]|min }}"></span></div>
-                    </td>
-                    <td><span class="status-badge status-{{ status }}">{{ status }}</span></td>
-                    <td class="col-actions">
-                        <a href="{{ url_for('admin.batches', edit=batch.id) }}"
-                           class="link-button {{ 'is-locked' if locked_edit }}"
-                           {% if locked_edit %}title="This batch can't be changed right now"{% endif %}>Edit</a>
-                        <button type="button"
-                                class="link-button link-button-danger {{ 'is-locked' if locked_delete }}"
-                                data-delete-url="{{ url_for('admin.delete_batch', batch_id=batch.id) }}"
-                                data-delete-label="batch #{{ batch.id }}"
-                                {% if locked_delete %}disabled title="This batch can't be changed right now"{% endif %}>Delete</button>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-        <div class="empty-state" id="no-matches" hidden>
-            <strong>No matching batches</strong>
-            Try a different search or clear the filters.
-        </div>
-        {% else %}
-        <div class="empty-state">
-            <strong>No exam batches yet</strong>
-            Select Create Batch to schedule the first one.
-        </div>
-        {% endif %}
+    <div class="table-card"
+         id="batches-live"
+         data-live-url="{{ url_for('admin.live_batches') }}"
+         data-live-interval="4000">
+        {% include "admin/_batches_table.html" %}
     </div>
 
     <!-- Create Batch modal -->
@@ -135,23 +84,26 @@
         // Click on the dark backdrop closes it
         modal.addEventListener('click', function (e) { if (e.target === modal) modal.close(); });
 
-        // ----- Seat bar widths -----
-        document.querySelectorAll('.seats-bar span[data-pct]').forEach(function (bar) {
-            bar.style.width = bar.dataset.pct + '%';
-        });
+        // ----- Seat bar widths (re-run whenever the table is refreshed) -----
+        function paintBars() {
+            document.querySelectorAll('.seats-bar span[data-pct]').forEach(function (bar) {
+                bar.style.width = bar.dataset.pct + '%';
+            });
+        }
 
         // ----- Search + filters (client-side) -----
-        var table = document.getElementById('batch-table');
-        if (!table) return;
-        var rows = table.querySelectorAll('tbody tr');
         var search = document.getElementById('filter-search');
         var status = document.getElementById('filter-status');
         var date = document.getElementById('filter-date');
-        var empty = document.getElementById('no-matches');
 
-        function apply() {
+        // Rows are re-queried on every call so live-updated rows are included.
+        function applyFilters() {
+            var table = document.getElementById('batch-table');
+            var rows = table ? table.querySelectorAll('tbody tr') : [];
+            var empty = document.getElementById('no-matches');
             var q = search.value.trim().toLowerCase();
             var visible = 0;
+
             rows.forEach(function (row) {
                 var show =
                     (!q || row.dataset.search.indexOf(q) !== -1) &&
@@ -160,12 +112,24 @@
                 row.hidden = !show;
                 if (show) visible++;
             });
-            empty.hidden = visible !== 0;
+
+            if (empty) empty.hidden = !table || visible !== 0;
         }
+
         [search, status, date].forEach(function (el) {
-            el.addEventListener('input', apply);
-            el.addEventListener('change', apply);
+            el.addEventListener('input', applyFilters);
+            el.addEventListener('change', applyFilters);
         });
+
+        var live = document.getElementById('batches-live');
+        document.addEventListener('live:updated', function (e) {
+            if (e.detail.target !== live) return;
+            paintBars();
+            applyFilters();
+        });
+
+        paintBars();
+        applyFilters();
     })();
     </script>
 
@@ -236,12 +200,13 @@
         var deleteForm = document.getElementById('delete-form');
         var deleteLabel = document.getElementById('delete-label');
 
-        document.querySelectorAll('[data-delete-url]').forEach(function (btn) {
-            btn.addEventListener('click', function () {
-                deleteForm.action = btn.dataset.deleteUrl;
-                deleteLabel.textContent = btn.dataset.deleteLabel;
-                deleteModal.showModal();
-            });
+        // Delegated so Delete buttons swapped in by live updates still work.
+        document.addEventListener('click', function (e) {
+            var btn = e.target.closest('[data-delete-url]');
+            if (!btn || btn.disabled) return;
+            deleteForm.action = btn.dataset.deleteUrl;
+            deleteLabel.textContent = btn.dataset.deleteLabel;
+            deleteModal.showModal();
         });
 
         document.getElementById('cancel-delete').addEventListener('click', function () {

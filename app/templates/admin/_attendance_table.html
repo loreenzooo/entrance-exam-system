@@ -1,0 +1,50 @@
+        {% if rows %}
+        <table class="data-table" id="attendance-table">
+            <thead>
+                <tr>
+                    <th>Full Name</th>
+                    <th>Registration No.</th>
+                    <th>Batch ID</th>
+                    <th>Time-In</th>
+                    <th>Reference No.</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for applicant, record in rows %}
+                {% if record %}
+                    {% set st = 'present' %}
+                    {% set status_label = 'Present' %}
+                {% elif applicant.exam_batch.has_ended %}
+                    {% set st = 'absent' %}
+                    {% set status_label = 'Absent' %}
+                {% else %}
+                    {% set st = 'not-timed-in' %}
+                    {% set status_label = 'Not yet timed in' %}
+                {% endif %}
+                <tr data-status="{{ st }}"
+                    data-search="{{ applicant.full_name|lower }} {{ applicant.registration_number|lower }} {{ (record.reference_number or '')|lower if record else '' }}">
+                    <td class="cell-name">{{ applicant.full_name }}</td>
+                    <td class="muted">{{ applicant.registration_number }}</td>
+                    <td><span class="status-badge status-open">Batch {{ applicant.exam_batch_id }}</span></td>
+                    <td class="muted">
+                        {{ record.timed_in_at.strftime('%b %d, %Y %I:%M %p') if record else '—' }}
+                    </td>
+                    <td class="muted">{{ record.reference_number if record else '—' }}</td>
+                    <td>
+                        <span class="status-badge status-{{ st }}">{{ status_label }}</span>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        <div class="empty-state" id="no-matches" hidden>
+            <strong>No matching records</strong>
+            Try a different search or clear the filters.
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <strong>No records</strong>
+            {% if batch_filter %}No one has registered for this batch yet.{% else %}No one has registered yet.{% endif %}
+        </div>
+        {% endif %}
