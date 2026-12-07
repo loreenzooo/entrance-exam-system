@@ -75,9 +75,10 @@ function setFrameStatus(frameId, statusId, captureBtnId, state, message) {
 
 async function startFaceDetectionLoop(videoElementId, sampleCanvasId, frameId, statusId, captureBtnId) {
     const video = document.getElementById(videoElementId);
+    let frozen = false;
 
     detectionInterval = setInterval(async () => {
-        if (detectionInProgress) {
+        if (detectionInProgress || frozen) {
             return;
         }
 
@@ -101,7 +102,12 @@ async function startFaceDetectionLoop(videoElementId, sampleCanvasId, frameId, s
             } else if (detections.length > 1) {
                 setFrameStatus(frameId, statusId, captureBtnId, 'warning', 'Multiple faces detected - only one person at a time.');
             } else {
-                setFrameStatus(frameId, statusId, captureBtnId, 'good', 'Face detected clearly - ready to capture.');
+                // Good frame: lock it. Pausing the video freezes the preview,
+                // and stopping the loop saves CPU on devices without WebGL.
+                frozen = true;
+                video.pause();
+                stopFaceDetectionLoop();
+                setFrameStatus(frameId, statusId, captureBtnId, 'good', 'Face locked - ready to capture.');
             }
         } catch (error) {
             console.error('Face detection failed:', error);

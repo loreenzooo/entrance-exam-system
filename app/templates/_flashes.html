@@ -4,4 +4,13 @@
     {% for category, message in messages %}
         <div class="flash-{{ 'success' if category == 'success' else 'error' }}" role="status">{{ message }}</div>
     {% endfor %}
+    {% if messages %}
+    <script>
+        // Success notes are transient: don't leave a stale "Batch created."
+        // banner on screen long after that moment has passed.
+        document.querySelectorAll('.flash-success').forEach(function (el) {
+            setTimeout(function () { el.remove(); }, 4000);
+        });
+    </script>
+    {% endif %}
 {% endwith %}

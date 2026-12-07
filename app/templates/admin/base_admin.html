@@ -11,7 +11,10 @@
 <body>
     <div class="admin-layout">
         <aside class="sidebar">
-            <div class="sidebar-brand">Entrance Exam<br>System</div>
+            <div class="sidebar-brand">
+                Premier University
+                <small>Entrance Exam System</small>
+            </div>
             <nav>
                 <a href="{{ url_for('admin.dashboard') }}"
                     class="{{ 'active' if request.endpoint == 'admin.dashboard' }}">Dashboard</a>

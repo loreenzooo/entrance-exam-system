@@ -76,9 +76,16 @@ class ExamBatch(db.Model):
                 or (self.exam_date == now.date() and now.time() > self.end_time))
 
     @property
+    def has_started(self):
+        now = datetime.now()
+        return (self.exam_date < now.date()
+                or (self.exam_date == now.date() and now.time() >= self.start_time))
+
+    @property
     def is_open(self):
-        """Shown at registration: not full and not already over (1.1 Step 7)."""
-        return not self.is_full and not self.has_ended
+        """Selectable at registration: not full and has not started yet (1.1 Step 7).
+        A running (ongoing) batch is no longer offered on batch selection."""
+        return not self.is_full and not self.has_started
 
     @property
     def status(self):

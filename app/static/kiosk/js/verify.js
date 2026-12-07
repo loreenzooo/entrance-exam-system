@@ -6,8 +6,15 @@ document.addEventListener('DOMContentLoaded', async function () {
     const status = document.getElementById('face-status');
     const frame = document.getElementById('camera-frame');
     const captureBtn = document.getElementById('capture-btn');
+    let submitting = false;
 
     captureBtn.addEventListener('click', function () {
+        if (submitting) {
+            return;
+        }
+        submitting = true;
+        captureBtn.disabled = true;
+
         const dataUrl = captureFrame('camera-video', 'camera-canvas');
         document.getElementById('photo_data').value = dataUrl;
         document.getElementById('verify-form').submit();

@@ -14,4 +14,18 @@
                         </span>
                         <span class="seat-tag">{{ seats_left }} {{ 'seat' if seats_left == 1 else 'seats' }} left</span>
                     </label>
+                {% else %}
+                    <div class="empty-state">
+                        <div class="empty-state-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                                <path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12" />
+                                <path d="M16 3v4" />
+                                <path d="M8 3v4" />
+                                <path d="M4 11h16" />
+                            </svg>
+                        </div>
+                        <h2 class="empty-state-title">No exam batches are open right now</h2>
+                        <p class="empty-state-text">Please check back later.</p>
+                        <a href="{{ url_for('kiosk.home') }}" class="btn-primary btn-secondary btn-link">Back to start</a>
+                    </div>
                 {% endfor %}

@@ -20,6 +20,7 @@ from app.services import face_service
 from app.utils.validators import is_valid_contact_number, is_valid_email
 
 EARLY_GRACE_MINUTES = 15
+LATE_GRACE_MINUTES = 15
 
 kiosk_bp = Blueprint('kiosk', __name__)
 
@@ -54,6 +55,19 @@ def _contact_already_registered(contact_number):
     ).first() is not None
 
 
+_FACE_PROBLEMS = {
+    'no_face': "We couldn't get a clear photo: No face detected. "
+               "Please make sure your face is clearly visible.",
+    'multiple_faces': "We couldn't get a clear photo: Multiple faces detected. "
+                      "Please make sure only you are in frame.",
+    'face_too_small': "We couldn't get a clear photo: Your face is too far "
+                      "from the camera. Please move closer and try again.",
+    'blurry': "We couldn't get a clear photo: The photo is blurry. "
+              "Please hold still and try again.",
+    'no_encoding': "We couldn't read your face. Please try again.",
+}
+
+
 def _read_face(photo_data):
     """Turn the posted photo into an encoding, or explain why we can't.
 
@@ -65,17 +79,12 @@ def _read_face(photo_data):
     Returns (encoding, problem) - exactly one of them is None.
     """
     try:
-        is_valid, reason = face_service.check_face_quality(photo_data)
-        if not is_valid:
-            return None, f"We couldn't get a clear photo: {reason}"
-
-        encoding = face_service.encode_face(photo_data)
+        encoding, problem = face_service.read_face(photo_data)
     except (AttributeError, ValueError, OSError):
         return None, "That photo could not be read. Please try again."
 
-    if encoding is None:
-        return None, "We couldn't read your face. Please try again."
-
+    if problem:
+        return None, _FACE_PROBLEMS[problem]
     return encoding, None
 
 
@@ -304,12 +313,14 @@ def time_in():
             session['time_in_already'] = True
             return redirect(url_for('kiosk.time_in_result'))
 
-         # Time In window: from EARLY_GRACE_MINUTES before the batch starts
-        # until the batch end time. Outside it, nothing is recorded.
+        # Time In window: from EARLY_GRACE_MINUTES before the batch starts
+        # until LATE_GRACE_MINUTES after it starts - latecomers get a short
+        # grace, but nobody times in late into the exam. Never past the end.
         batch = match.exam_batch
-        opens_at = (datetime.combine(batch.exam_date, batch.start_time)
-                    - timedelta(minutes=EARLY_GRACE_MINUTES))
-        closes_at = datetime.combine(batch.exam_date, batch.end_time)
+        start_at = datetime.combine(batch.exam_date, batch.start_time)
+        opens_at = start_at - timedelta(minutes=EARLY_GRACE_MINUTES)
+        closes_at = min(datetime.combine(batch.exam_date, batch.end_time),
+                        start_at + timedelta(minutes=LATE_GRACE_MINUTES))
         now = datetime.now()
 
         if now < opens_at:

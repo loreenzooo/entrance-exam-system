@@ -81,8 +81,13 @@
         var d = new Date();
         var today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
         document.getElementById('exam_date').min = today;
-        // Click on the dark backdrop closes it
-        modal.addEventListener('click', function (e) { if (e.target === modal) modal.close(); });
+        // A half-typed form must not vanish on a stray outside click,
+        // so backdrop clicks no longer dismiss it. Cancel or Esc still do.
+        // Closing always clears the draft, so stale values can't silently
+        // complete a later attempt.
+        modal.addEventListener('close', function () {
+            modal.querySelector('form').reset();
+        });
 
         // ----- Seat bar widths (re-run whenever the table is refreshed) -----
         function paintBars() {
@@ -220,9 +225,6 @@
         var editModal = document.getElementById('edit-modal');
         if (editModal) {
             editModal.showModal();
-            editModal.addEventListener('click', function (e) {
-                if (e.target === editModal) editModal.close();
-            });
         }
     })();
     </script>
